@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SENTRA AWS API Gateway Contracts",
+  "endpoints": {
+    "GET /health": {
+      "auth": "NONE (Public health & connectivity probe)",
+      "response": {
+        "status": "OK",
+        "service": "sentra-backend",
+        "testMode": true,
+        "firebaseProjectId": "sentra-e9135"
+      }
+    },
+    "POST /devices/register": {
+      "auth": "Cognito JWT (userId derived strictly from JWT sub)",
+      "request": {
+        "userId": "string (ignored server-side; Cognito sub used)",
+        "fcmToken": "string (min length 20)",
+        "role": "ADMIN | FACULTY | STUDENT (derived from Cognito groups)",
+        "campusZone": "string",
+        "platform": "ANDROID"
+      },
+      "response": { "status": "OK", "message": "Device registered", "userId": "cognito-sub" }
+    },
+    "POST /devices/unregister": {
+      "auth": "Cognito JWT (deactivates caller's own device token on sign-out)",
+      "request": {},
+      "response": { "status": "OK", "message": "Device unregistered" }
+    },
+    "GET /admin/test-devices": {
+      "auth": "Cognito Group: ADMIN",
+      "response": {
+        "backendTestMode": true,
+        "maxTestDevices": 5,
+        "devices": [
+          {
+            "userId": "cognito-sub",
+            "displayName": "Student 1",
+            "role": "STUDENT",
+            "campusZone": "IIST Block A",
+            "active": true,
+            "hasFcmToken": true,
+            "isApprovedTestDevice": true,
+            "updatedAt": 1735000000000
+          }
+        ]
+      }
+    },
+    "POST /admin/test-devices": {
+      "auth": "Cognito Group: ADMIN",
+      "request": {
+        "userId": "cognito-sub",
+        "approved": true
+      },
+      "response": { "status": "OK", "userId": "cognito-sub", "isApprovedTestDevice": true }
+    },
+    "GET /recipients": {
+      "auth": "Cognito Group: ADMIN",
+      "response": {
+        "recipients": [
+          {
+            "recipientId": "string",
+            "name": "string",
+            "phoneNumber": "+91XXXXXXXXXX",
+            "role": "STUDENT | FACULTY | ADMIN",
+            "campusZone": "IIST Block A",
+            "smsConsent": true,
+            "activeStatus": true
+          }
+        ]
+      }
+    },
+    "POST /emergencies": {
+      "auth": "Cognito Group: ADMIN",
+      "request": {
+        "emergencyId": "SNT4821A",
+        "emergencyType": "FIRE | MEDICAL | EARTHQUAKE | SECURITY | GAS_LEAK | ELECTRICAL | EVACUATION | OTHER",
+        "severity": "CRITICAL | HIGH | MEDIUM",
+        "instructions": "string",
+        "targetZones": ["IIST Block A"],
+        "createdBy": "string",
+        "createdAt": 1735000000000,
+        "deliveryMode": "ONLINE | OFFLINE_CELLULAR_SMS | NO_NETWORK",
+        "isPrototypeTest": true
+      },
+      "response": {
+        "emergencyId": "SNT4821A",
+        "accepted": true,
+        "dispatchState": "QUEUED",
+        "testMode": true,
+        "message": "Emergency persisted and queued for FCM HTTP v1 dispatch"
+      }
+    },
+    "POST /emergencies/{id}/receipts": {
+      "auth": "Cognito JWT (userId derived strictly from JWT sub)",
+      "request": { "emergencyId": "SNT4821A", "userId": "string", "receivedAt": 1735000005000, "channel": "CLOUD_PUSH" }
+    },
+    "POST /emergencies/{id}/acknowledge": {
+      "auth": "Cognito JWT (userId derived strictly from JWT sub)",
+      "request": {
+        "acknowledgementId": "ack_SNT4821A_user1",
+        "emergencyId": "SNT4821A",
+        "userId": "string",
+        "userName": "string",
+        "status": "SAFE",
+        "acknowledgedAt": 1735000010000
+      }
+    },
+    "POST /emergencies/{id}/resolve": {
+      "auth": "Cognito Group: ADMIN",
+      "request": { "emergencyId": "SNT4821A", "resolvedBy": "string", "resolvedAt": 1735000090000 }
+    },
+    "GET /emergencies/{id}/delivery-status": {
+      "auth": "Cognito Group: ADMIN",
+      "response": {
+        "emergencyId": "SNT4821A",
+        "cloudAcceptedCount": 2,
+        "pushReceiptCount": 2,
+        "failedCount": 0,
+        "acknowledgedSafeCount": 1,
+        "items": []
+      }
+    },
+    "POST /sync": {
+      "auth": "Cognito JWT (RBAC & JWT sub enforced per operation)",
+      "request": {
+        "operations": [
+          {
+            "operationId": "CREATE_EMERGENCY_SNT4821A",
+            "operationType": "CREATE_EMERGENCY | RESOLVE_EMERGENCY | ACKNOWLEDGE_SAFE | DELIVERY_RECEIPT | REGISTER_DEVICE",
+            "entityId": "SNT4821A",
+            "payloadJson": "{...}",
+            "createdAt": 1735000000000
+          }
+        ]
+      },
+      "response": { "processedIds": ["CREATE_EMERGENCY_SNT4821A"], "failedIds": [] }
+    }
+  }
+}

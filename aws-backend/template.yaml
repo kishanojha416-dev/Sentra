@@ -1,0 +1,429 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  SENTRA — Connectivity-Resilient Campus Emergency Alert System (Team Sentinel Squad).
+  Provisions Cognito, API Gateway with throttling, API Lambda, SQS + DLQ,
+  Dedicated FCM HTTP v1 Dispatch Worker Lambda, DynamoDB, Secrets Manager, SNS, and CloudWatch.
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: test
+    Description: Deployment stage/environment suffix (use 'test' for sentra-backend-test).
+  FirebaseProjectId:
+    Type: String
+    Default: sentra-e9135
+    Description: Firebase Project ID for FCM HTTP v1 API delivery.
+  BackendTestMode:
+    Type: String
+    Default: "true"
+    AllowedValues:
+      - "true"
+      - "false"
+    Description: >
+      Backend-enforced TEST MODE. When true, only explicitly approved test devices
+      (capped at MaxTestDevices) receive push alerts prefixed with [SENTRA TEST].
+      Android clients cannot override this flag.
+  MaxTestDevices:
+    Type: Number
+    Default: 5
+    MinValue: 1
+    MaxValue: 5
+    Description: Hard cap on approved test devices allowed to receive alerts in TEST MODE.
+  DispatchKillSwitch:
+    Type: String
+    Default: "false"
+    AllowedValues:
+      - "true"
+      - "false"
+    Description: Emergency server-side kill switch. Set to 'true' to immediately halt all FCM dispatches.
+
+Globals:
+  Function:
+    Runtime: python3.12
+    MemorySize: 256
+    Tracing: Active
+
+Resources:
+  # --- Amazon Cognito Authentication & Role Groups ---
+  SentraUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub sentra-users-${EnvironmentName}
+      AutoVerifiedAttributes:
+        - email
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+          RequireUppercase: true
+      Schema:
+        - Name: campus_zone
+          AttributeDataType: String
+          Mutable: true
+
+  SentraUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub sentra-android-client-${EnvironmentName}
+      UserPoolId: !Ref SentraUserPool
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+
+  AdminGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: ADMIN
+      UserPoolId: !Ref SentraUserPool
+      Description: Authorized Campus Emergency Administrators
+
+  FacultyGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: FACULTY
+      UserPoolId: !Ref SentraUserPool
+      Description: Campus Faculty and Floor Wardens
+
+  StudentGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: STUDENT
+      UserPoolId: !Ref SentraUserPool
+      Description: Campus Students
+
+  # --- Amazon DynamoDB Tables ---
+  EmergenciesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub sentra-emergencies-${EnvironmentName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: emergencyId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: emergencyId
+          KeyType: HASH
+
+  RecipientsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub sentra-recipients-${EnvironmentName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: recipientId
+          AttributeType: S
+        - AttributeName: campusZone
+          AttributeType: S
+      KeySchema:
+        - AttributeName: recipientId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: CampusZoneIndex
+          KeySchema:
+            - AttributeName: campusZone
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  DeliveryLogsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub sentra-delivery-logs-${EnvironmentName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: emergencyId
+          AttributeType: S
+        - AttributeName: logId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: emergencyId
+          KeyType: HASH
+        - AttributeName: logId
+          KeyType: RANGE
+
+  AcknowledgementsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub sentra-acknowledgements-${EnvironmentName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: emergencyId
+          AttributeType: S
+        - AttributeName: acknowledgementId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: emergencyId
+          KeyType: HASH
+        - AttributeName: acknowledgementId
+          KeyType: RANGE
+
+  DevicesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub sentra-devices-${EnvironmentName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+
+  # --- AWS Secrets Manager (Firebase Service Account JSON — populated via AWS Console) ---
+  FirebaseServiceAccountSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub sentra/firebase-service-account-${EnvironmentName}
+      Description: >
+        Firebase Admin SDK Service Account JSON for SENTRA FCM HTTP v1 dispatch.
+        Replace the placeholder value in AWS Secrets Manager Console with the real
+        Firebase service account JSON downloaded from Firebase Console.
+      SecretString: '{"_placeholder": true, "note": "Replace this value in AWS Secrets Manager Console with your Firebase service account JSON for project sentra-e9135"}'
+
+  # --- Amazon SQS Reliable Buffering & DLQ ---
+  AlertDispatchDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub sentra-alert-dlq-${EnvironmentName}
+      MessageRetentionPeriod: 1209600
+
+  AlertDispatchQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub sentra-alert-queue-${EnvironmentName}
+      VisibilityTimeout: 180
+      MessageRetentionPeriod: 86400
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt AlertDispatchDLQ.Arn
+        maxReceiveCount: 5
+
+  # --- Amazon SNS Topic (Preserved for optional operational/alarm notifications; NOT used for duplicate FCM fan-out) ---
+  EmergencyAlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub sentra-emergency-alerts-${EnvironmentName}
+
+  # --- Amazon API Gateway with Cognito Authorizer & Throttling ---
+  SentraApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: !Ref EnvironmentName
+      MethodSettings:
+        - ResourcePath: "/*"
+          HttpMethod: "*"
+          ThrottlingRateLimit: 10
+          ThrottlingBurstLimit: 20
+      Auth:
+        DefaultAuthorizer: CognitoAuthorizer
+        Authorizers:
+          CognitoAuthorizer:
+            UserPoolArn: !GetAtt SentraUserPool.Arn
+
+  # --- CloudWatch Log Groups (Created before Lambdas to prevent ResourceAlreadyExistsException) ---
+  SentraApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/sentra-api-${EnvironmentName}
+      RetentionInDays: 14
+
+  SentraDispatchWorkerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/sentra-dispatch-worker-${EnvironmentName}
+      RetentionInDays: 14
+
+  # --- AWS Lambda Emergency API Handler ---
+  SentraApiFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: SentraApiLogGroup
+    Properties:
+      FunctionName: !Sub sentra-api-${EnvironmentName}
+      CodeUri: src/
+      Handler: handler.lambda_handler
+      Timeout: 20
+      Environment:
+        Variables:
+          EMERGENCIES_TABLE: !Ref EmergenciesTable
+          RECIPIENTS_TABLE: !Ref RecipientsTable
+          DELIVERY_LOGS_TABLE: !Ref DeliveryLogsTable
+          ACKS_TABLE: !Ref AcknowledgementsTable
+          DEVICES_TABLE: !Ref DevicesTable
+          ALERT_QUEUE_URL: !Ref AlertDispatchQueue
+          BACKEND_TEST_MODE: !Ref BackendTestMode
+          MAX_TEST_DEVICES: !Ref MaxTestDevices
+          FIREBASE_PROJECT_ID: !Ref FirebaseProjectId
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref EmergenciesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RecipientsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DeliveryLogsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AcknowledgementsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DevicesTable
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt AlertDispatchQueue.QueueName
+      Events:
+        HealthCheck:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SentraApi
+            Path: /health
+            Method: GET
+            Auth:
+              Authorizer: NONE
+        RegisterDevice:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SentraApi
+            Path: /devices/register
+            Method: POST
+        UnregisterDevice:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SentraApi
+            Path: /devices/unregister
+            Method: POST
+        ApproveTestDevice:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SentraApi
+            Path: /admin/test-devices
+            Method: POST
+        ListTestDevices:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SentraApi
+            Path: /admin/test-devices
+            Method: GET
+        GetRecipients:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SentraApi
+            Path: /recipients
+            Method: GET
+        CreateEmergency:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SentraApi
+            Path: /emergencies
+            Method: POST
+        ListEmergencies:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SentraApi
+            Path: /emergencies
+            Method: GET
+        GetEmergency:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SentraApi
+            Path: /emergencies/{id}
+            Method: GET
+        ReportReceipt:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SentraApi
+            Path: /emergencies/{id}/receipts
+            Method: POST
+        AcknowledgeSafe:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SentraApi
+            Path: /emergencies/{id}/acknowledge
+            Method: POST
+        ResolveEmergency:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SentraApi
+            Path: /emergencies/{id}/resolve
+            Method: POST
+        GetDeliveryStatus:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SentraApi
+            Path: /emergencies/{id}/delivery-status
+            Method: GET
+        BatchSync:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SentraApi
+            Path: /sync
+            Method: POST
+
+  # --- Dedicated SQS Dispatch Worker Lambda (FCM HTTP v1 via Secrets Manager) ---
+  SentraDispatchWorkerFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: SentraDispatchWorkerLogGroup
+    Properties:
+      FunctionName: !Sub sentra-dispatch-worker-${EnvironmentName}
+      CodeUri: src/
+      Handler: dispatch_worker.lambda_handler
+      Timeout: 30
+      Environment:
+        Variables:
+          EMERGENCIES_TABLE: !Ref EmergenciesTable
+          DELIVERY_LOGS_TABLE: !Ref DeliveryLogsTable
+          DEVICES_TABLE: !Ref DevicesTable
+          FIREBASE_SECRET_ARN: !Ref FirebaseServiceAccountSecret
+          FIREBASE_PROJECT_ID: !Ref FirebaseProjectId
+          BACKEND_TEST_MODE: !Ref BackendTestMode
+          MAX_TEST_DEVICES: !Ref MaxTestDevices
+          DISPATCH_KILL_SWITCH: !Ref DispatchKillSwitch
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref EmergenciesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DeliveryLogsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DevicesTable
+        - Statement:
+            - Sid: ReadFirebaseServiceAccountSecretOnly
+              Effect: Allow
+              Action:
+                - secretsmanager:GetSecretValue
+              Resource: !Ref FirebaseServiceAccountSecret
+      Events:
+        AlertDispatchSqsEvent:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt AlertDispatchQueue.Arn
+            BatchSize: 5
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+
+Outputs:
+  ApiBaseUrl:
+    Description: Configure this HTTPS URL in SENTRA Settings -> AWS API Gateway Base URL
+    Value: !Sub https://${SentraApi}.execute-api.${AWS::Region}.amazonaws.com/${EnvironmentName}
+  CognitoUserPoolId:
+    Description: Cognito User Pool ID for creating Admin and Student accounts
+    Value: !Ref SentraUserPool
+  CognitoClientId:
+    Description: Configure this Client ID in SENTRA Settings -> Cognito Client ID
+    Value: !Ref SentraUserPoolClient
+  AlertQueueUrl:
+    Description: Amazon SQS Alert Dispatch Queue URL
+    Value: !Ref AlertDispatchQueue
+  AlertDlqUrl:
+    Description: Amazon SQS Dead-Letter Queue URL
+    Value: !Ref AlertDispatchDLQ
+  FirebaseSecretName:
+    Description: AWS Secrets Manager secret name to populate with Firebase Service Account JSON
+    Value: !Sub sentra/firebase-service-account-${EnvironmentName}
+  FirebaseSecretArn:
+    Description: AWS Secrets Manager ARN for Firebase Service Account JSON
+    Value: !Ref FirebaseServiceAccountSecret
+  DevicesTableName:
+    Description: DynamoDB table name storing registered device tokens and test device approvals
+    Value: !Ref DevicesTable
+  BackendTestMode:
+    Description: Whether backend TEST MODE (max 5 approved test devices) is enabled
+    Value: !Ref BackendTestMode

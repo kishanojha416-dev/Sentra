@@ -1,0 +1,52 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SentraDynamoDBLeastPrivilege",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:Query",
+        "dynamodb:Scan"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:ap-south-1:*:table/sentra-emergencies-*",
+        "arn:aws:dynamodb:ap-south-1:*:table/sentra-recipients-*",
+        "arn:aws:dynamodb:ap-south-1:*:table/sentra-recipients-*/index/*",
+        "arn:aws:dynamodb:ap-south-1:*:table/sentra-delivery-logs-*",
+        "arn:aws:dynamodb:ap-south-1:*:table/sentra-acknowledgements-*",
+        "arn:aws:dynamodb:ap-south-1:*:table/sentra-devices-*"
+      ]
+    },
+    {
+      "Sid": "SentraSqsDispatchQueue",
+      "Effect": "Allow",
+      "Action": [
+        "sqs:SendMessage",
+        "sqs:ReceiveMessage",
+        "sqs:DeleteMessage",
+        "sqs:GetQueueAttributes"
+      ],
+      "Resource": "arn:aws:sqs:ap-south-1:*:sentra-alert-queue-*"
+    },
+    {
+      "Sid": "SentraDispatchWorkerSecretsManagerReadOnly",
+      "Effect": "Allow",
+      "Action": [
+        "secretsmanager:GetSecretValue"
+      ],
+      "Resource": "arn:aws:secretsmanager:ap-south-1:*:secret:sentra/firebase-service-account-*"
+    },
+    {
+      "Sid": "SentraCloudWatchLogging",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:ap-south-1:*:log-group:/aws/lambda/sentra-*:*"
+    }
+  ]
+}

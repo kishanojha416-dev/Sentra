@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  DEBUG-ONLY network security configuration for SENTRA Local Prototype LAN Mode.
+  Release builds use app/src/main/AndroidManifest.xml (usesCleartextTraffic="false")
+  and NEVER include this file. Furthermore, LocalBackendClient.kt restricts cleartext
+  HTTP/WS strictly to private RFC1918 LAN addresses (192.168.x.x, 10.x.x.x, 172.16-31.x.x).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

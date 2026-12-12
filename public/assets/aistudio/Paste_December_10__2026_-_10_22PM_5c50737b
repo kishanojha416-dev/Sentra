@@ -1,0 +1,920 @@
+# PROJECT: SENTRA
+## Intelligent, Connectivity-Resilient Campus Emergency Alert System
+
+**Developed by:** Team Sentinel Squad
+
+Act as a senior Android application developer, AWS cloud architect, cybersecurity engineer, UI/UX designer and software testing engineer.
+
+Build a complete, functional, native Android application named **SENTRA**, designed for emergency communication inside educational institutions and university campuses.
+
+The application must be suitable for a live hackathon demonstration and must provide real emergency communication functionality rather than simulated buttons, dummy notifications or non-functional interfaces.
+
+Our immediate objective is to develop a working MVP within 24 hours.
+
+## 1. PRIMARY OBJECTIVE
+
+Build a centralized emergency communication application that allows authorized campus administrators to send location-specific emergency alerts to students and faculty members within a target duration of 90 seconds.
+
+The application must support:
+
+- Internet-based emergency notifications.
+- SIM-based SMS communication without mobile internet.
+- Location-based emergency targeting.
+- Offline access to emergency instructions.
+- Student safety acknowledgements.
+- Emergency delivery monitoring.
+- Local data storage and automatic synchronization.
+- Emergency resolution and all-clear notifications.
+
+The application must remain partially functional when internet connectivity is unavailable.
+
+Do not claim that SMS works when cellular connectivity is completely unavailable. If both cellular service and internet connectivity are unavailable, explicitly indicate that remote communication is unavailable and preserve the emergency in a local pending queue.
+
+## 2. TECHNOLOGY STACK
+
+Build a native Android application using:
+
+- Kotlin.
+- Jetpack Compose.
+- Material Design 3.
+- Android SDK.
+- Gradle.
+- MVVM architecture.
+- Room Database for offline storage.
+- Kotlin Coroutines and StateFlow.
+- Retrofit and OkHttp for REST API communication.
+- Android WorkManager for background synchronization.
+- Android SmsManager for real SIM-based SMS transmission.
+- Firebase Cloud Messaging for Android push notifications.
+- Android Notification Manager.
+- Android ConnectivityManager for network monitoring.
+- Android Keystore for protecting sensitive local credentials.
+
+Use the following AWS architecture for cloud integration:
+
+- Amazon Cognito — Authentication and role management.
+- Amazon API Gateway — REST API endpoints.
+- AWS Lambda — Emergency processing and business logic.
+- Amazon DynamoDB — Cloud database.
+- Amazon SNS — Notification orchestration and mobile push integration with FCM.
+- Amazon SQS — Reliable message buffering.
+- Amazon CloudWatch — Monitoring and logging.
+
+Use Firebase only for Android push delivery where necessary. AWS must remain the primary backend architecture.
+
+Do not replace the AWS architecture with Firebase Authentication or Firestore.
+
+Use a minimum Android SDK of API 26 and a current compatible target SDK.
+
+Application package name:
+
+`com.sentinelsquad.sentra`
+
+The application must be a real native Android project that can be exported to Android Studio and compiled into an installable APK.
+
+Do not build a web application, PWA or WebView wrapper.
+
+## 3. APPLICATION BRANDING AND DESIGN
+
+Design SENTRA as a professional institutional emergency communication application.
+
+Visual identity:
+
+- Application name: SENTRA
+- Team: Sentinel Squad
+- Tagline: Every Second Matters.
+- Primary color: Deep navy blue — #0B1F3A
+- Secondary color: Royal blue — #2563EB
+- Emergency color: Red — #DC2626
+- Safe status: Green — #16A34A
+- Warning status: Amber — #F59E0B
+- Background: Off-white — #F4F7FB
+
+Use professional shield-based branding, readable typography, consistent icons, rounded cards and clear visual hierarchy.
+
+The design should resemble a real institutional emergency response application rather than a generic AI-generated dashboard.
+
+Avoid excessive gradients, decorative animations, glassmorphism and unnecessary visual elements.
+
+Emergency actions must be prominent, readable and accessible.
+
+Support English and Hindi emergency instructions using locally stored, administrator-approved translations.
+
+## 4. SPLASH SCREEN
+
+Create a professional splash screen containing:
+
+- SENTRA shield logo.
+- Application name.
+- Tagline: Every Second Matters.
+- Developed by Team Sentinel Squad.
+
+After initialization, navigate to the login page or previously authenticated dashboard.
+
+Do not introduce an artificial loading delay.
+
+## 5. LOGIN AND ROLE MANAGEMENT
+
+Implement three roles:
+
+1. Admin/Operator.
+2. Faculty/Staff.
+3. Student.
+
+Production authentication must use Amazon Cognito.
+
+The authenticated user's role must determine which dashboard and functionality they can access.
+
+Prevent students and faculty from accessing emergency broadcast functionality.
+
+For hackathon testing, include a clearly labelled Prototype Demo Mode that operates without AWS credentials.
+
+Provide three local demo profiles:
+
+- Demo Admin.
+- Demo Faculty.
+- Demo Student.
+
+Require local PIN verification for the Demo Admin profile. Allow the test administrator to configure this PIN during initial setup.
+
+Do not allow unrestricted demo administrator access in production builds.
+
+Production offline access must require previously established authorization and a valid local authorization policy.
+
+## 6. ADMIN DASHBOARD
+
+Create a clean, operational admin dashboard.
+
+Display:
+
+- Administrator name.
+- Campus name.
+- Current date and time.
+- Internet connectivity status.
+- Cellular SMS availability status.
+- Active emergency count.
+- Registered recipients.
+- Acknowledged safe count.
+- Pending acknowledgements.
+- Recent emergency history.
+
+Create a prominent red button:
+
+**INITIATE EMERGENCY ALERT**
+
+Additional navigation:
+
+- Dashboard.
+- Emergency Broadcast.
+- Recipient Management.
+- Live Monitoring.
+- Emergency History.
+- Settings.
+
+All dashboard statistics must come from actual local or cloud data.
+
+Do not generate random statistics.
+
+## 7. EMERGENCY BROADCAST WORKFLOW
+
+The emergency broadcast process must be extremely simple and optimized for emergency situations.
+
+### Step 1: Select emergency type
+
+Display selectable emergency cards with appropriate icons:
+
+- Fire Emergency.
+- Medical Emergency.
+- Earthquake.
+- Security Threat.
+- Gas Leakage.
+- Electrical Hazard.
+- General Evacuation.
+- Other Emergency.
+
+### Step 2: Select affected location
+
+Provide configurable campus locations:
+
+- Block A.
+- Block B.
+- Block C.
+- IIP.
+- IIMR.
+- IIST Block A.
+- Hostel.
+- Library.
+- Auditorium.
+- Cafeteria.
+- Entire Campus.
+
+Allow selection of one or multiple locations.
+
+Allow administrators to modify the campus location list from settings.
+
+### Step 3: Generate emergency instructions
+
+Automatically load predefined, locally stored, editable emergency templates based on the selected emergency type and location.
+
+Example:
+
+Emergency type: Fire Emergency
+
+Location: Block A
+
+Suggested instructions:
+
+“Fire emergency reported in Block A. Follow the designated evacuation instructions and move to the approved assembly point if the route is safe.”
+
+Administrators should be able to modify the instructions before broadcasting.
+
+Do not require administrators to manually type instructions during every emergency.
+
+Do not use generative AI to invent live evacuation routes or safety instructions.
+
+### Step 4: Broadcast alert
+
+Display a large red button:
+
+**BROADCAST EMERGENCY ALERT**
+
+Show a brief confirmation containing:
+
+- Emergency type.
+- Target location.
+- Number of selected recipients.
+- Selected delivery channel.
+- Demo or live operating mode.
+
+After confirmation, immediately initiate actual emergency transmission.
+
+Prevent accidental duplicate broadcasts through unique emergency IDs and button debouncing.
+
+## 8. INTELLIGENT CONNECTIVITY AND FALLBACK ENGINE
+
+Implement a real connectivity-aware communication engine.
+
+Create three operating modes:
+
+### MODE A: ONLINE
+
+Conditions:
+
+- Valid internet connectivity.
+- Cloud API is reachable.
+
+Workflow:
+
+1. Generate a unique emergency ID.
+2. Save emergency information locally.
+3. Send emergency information to Amazon API Gateway.
+4. Process the alert through AWS Lambda.
+5. Resolve the authorized recipients for the affected location.
+6. Save the emergency in DynamoDB.
+7. Deliver push notifications through Amazon SNS and Firebase Cloud Messaging.
+8. Collect application receipt events and safety acknowledgements.
+9. Update the administrator dashboard.
+
+A successful API response must not automatically be interpreted as successful delivery to recipients.
+
+If selected recipients have not reported application receipt after a configurable interval, such as 20 seconds, offer SMS fallback to those recipients.
+
+If the original cloud request times out, retain the same emergency ID for retry and reconciliation.
+
+### MODE B: OFFLINE INTERNET — CELLULAR AVAILABLE
+
+Conditions:
+
+- Wi-Fi and mobile data are unavailable.
+- Administrator's SIM can still send SMS.
+
+Workflow:
+
+1. Detect unavailable internet connectivity.
+2. Switch to SMS fallback mode.
+3. Retrieve previously stored recipient phone numbers from Room Database.
+4. Filter recipients according to the affected campus location.
+5. Generate the emergency SMS from an approved local template.
+6. Ask for explicit administrator confirmation.
+7. Send actual SMS messages using Android SmsManager.
+8. Track per-recipient SMS transmission results.
+9. Save emergency information and transmission results locally.
+10. Automatically synchronize records with AWS when internet connectivity returns.
+
+This SMS functionality must work without contacting a cloud API, Firebase, Twilio or any other internet-based SMS provider.
+
+The administrator's physical SIM must transmit the SMS.
+
+### MODE C: NO COMMUNICATION NETWORK
+
+Conditions:
+
+- Internet is unavailable.
+- Cellular SMS transmission is unavailable.
+
+Workflow:
+
+1. Display a visible warning: “Communication network unavailable.”
+2. Save the emergency locally.
+3. Mark the emergency as pending or failed, based on the actual result.
+4. Provide an option to retry after connectivity is restored.
+5. Continue displaying locally stored safety instructions.
+6. Advise the administrator to use the institution's approved physical emergency communication procedures.
+
+Do not falsely display successful transmission.
+
+Do not claim that the application can bypass cellular jammers or send messages without an available communication channel.
+
+Use this processing logic throughout the application.
+
+## 9. REAL SMS FALLBACK IMPLEMENTATION
+
+This feature is mandatory and is the highest priority for the prototype.
+
+Implement Android's native SmsManager API.
+
+Implement:
+
+- SEND_SMS permission.
+- Runtime permission handling.
+- SMS sending capability detection.
+- SIM availability checks.
+- Dual-SIM handling using a valid SMS subscription.
+- Multipart SMS handling when required.
+- Sent-result callbacks.
+- Delivery callbacks where supported.
+- Per-recipient error handling.
+- Local storage of transmission results.
+- Duplicate-send prevention.
+
+If the SMS permission is denied or unavailable, provide an alternative that opens the native SMS application with a prefilled message and recipient. Clearly explain that this alternative requires the operator to press Send manually.
+
+Do not simulate SMS transmission.
+
+Do not update the dashboard to “SMS delivered” immediately after calling SmsManager.
+
+Use distinct statuses:
+
+- Pending.
+- Sending.
+- SMS Sent.
+- SMS Delivered — Carrier Confirmed.
+- Delivery Unconfirmed.
+- Failed.
+
+If carrier delivery receipts are unavailable, show Delivery Unconfirmed.
+
+For the prototype, limit SMS sending to a maximum of five manually registered, consenting test recipients.
+
+Add the prefix “[SENTRA TEST]” to all prototype emergency SMS messages.
+
+Example SMS:
+
+[SENTRA TEST] Fire emergency drill at IIST Block A. Follow approved evacuation instructions. This is a prototype test. Alert ID: SNT123.
+
+Actual messages may incur standard carrier SMS charges.
+
+Do not send messages automatically during application startup or without explicit authorization.
+
+## 10. RECIPIENT MANAGEMENT
+
+Create a functional recipient management screen.
+
+The administrator must be able to:
+
+- Add a recipient.
+- Enter their name.
+- Enter their phone number.
+- Select role.
+- Assign campus location.
+- Edit recipient details.
+- Delete a recipient.
+- Enable or disable test SMS participation.
+- Search and filter recipients.
+
+Example prototype records:
+
+| Name | Role | Location |
+|---|---|---|
+| Test Student 1 | Student | IIST Block A |
+| Test Student 2 | Student | IIST Block A |
+| Test Faculty 1 | Faculty | Block B |
+
+Do not generate real or random phone numbers.
+
+Allow the administrator to manually enter the phone numbers of consenting teammates and friends.
+
+Normalize and validate Indian phone numbers using the +91 country code.
+
+Store recipient records in Room Database so that they remain accessible when internet connectivity is unavailable.
+
+## 11. STUDENT DASHBOARD
+
+Create a dedicated student interface.
+
+Display:
+
+- Student name.
+- Assigned campus location.
+- Connectivity status.
+- Current emergency status.
+- Latest received alert.
+- Emergency history.
+
+Provide navigation to:
+
+- Home.
+- Emergency Alerts.
+- Safety Guide.
+- Campus Map.
+- My Profile.
+
+When no active emergency exists, display:
+
+“All Clear — No Active Emergency Alerts”
+
+When an alert is received, display:
+
+- Emergency type.
+- Affected location.
+- Time of emergency.
+- Safety instructions.
+- Emergency severity.
+- Alert ID.
+- Delivery channel, when known.
+
+Create a large green button:
+
+**I AM SAFE**
+
+After pressing it:
+
+1. Save the safety acknowledgement locally.
+2. Send the acknowledgement to AWS if internet is available.
+3. If internet is unavailable, mark the acknowledgement as queued.
+4. Synchronize it automatically when internet returns.
+
+Do not falsely display an offline acknowledgement as received by the administrator.
+
+Display the distinction between locally recorded and successfully synchronized acknowledgements.
+
+## 12. RECEIVING EMERGENCY ALERTS
+
+Implement FirebaseMessagingService to receive real FCM notifications.
+
+Create an emergency notification channel with high importance, appropriate sound and vibration.
+
+Handle:
+
+- Foreground notifications.
+- Background notifications where supported.
+- Notification tap navigation.
+- Notification permission on supported Android versions.
+- Duplicate emergency notifications.
+- Expired emergency alerts.
+- All-clear notifications.
+- FCM token registration and refresh.
+
+When a push notification arrives, save its emergency details locally.
+
+When an offline SMS arrives, the receiving phone must be able to display the message through its normal SMS application, even if SENTRA is not installed.
+
+Do not require access to the user's entire SMS inbox.
+
+Do not claim that the application has automatically imported received SMS messages unless that capability has genuinely been implemented and permitted.
+
+Provide a simple student interface to manually enter an emergency ID from an SMS for locally recording a safety acknowledgement.
+
+Distinguish standard SMS notifications from SENTRA in-app push notifications.
+
+## 13. FACULTY DASHBOARD
+
+Create a dedicated faculty interface containing:
+
+- Active emergencies.
+- Assigned campus location.
+- Emergency instructions.
+- Offline safety protocols.
+- Safety acknowledgement.
+- Evacuation assistance guidance.
+- Emergency contact directory.
+
+Faculty should be able to confirm their own safety status.
+
+Do not give faculty emergency broadcast permissions unless their authorization has explicitly been configured.
+
+## 14. OFFLINE CAMPUS MAP AND SAFETY GUIDE
+
+Provide an offline-accessible campus map.
+
+Include:
+
+- Academic blocks.
+- Emergency exits.
+- Assembly points.
+- First-aid locations.
+- Security office.
+
+For the prototype, create a clearly labelled illustrative campus map stored as a local application asset.
+
+Provide an option for the administrator to replace it with an approved institutional map.
+
+Do not present an illustrative map as an actual surveyed campus layout.
+
+Store all essential emergency instructions locally.
+
+The safety guide must remain accessible without internet connectivity.
+
+Do not dynamically invent evacuation routes.
+
+## 15. LIVE EMERGENCY MONITORING
+
+Build an administrator monitoring interface.
+
+Display:
+
+- Emergency ID.
+- Emergency category.
+- Targeted locations.
+- Total targeted recipients.
+- Cloud requests accepted.
+- Push receipts confirmed.
+- SMS sent.
+- SMS delivery confirmed.
+- Delivery unconfirmed.
+- Failed transmissions.
+- Safety acknowledgements received.
+- Pending safety acknowledgements.
+- Time elapsed since broadcast.
+
+Use actual event-based calculations.
+
+Display individual recipient status with color indicators:
+
+- Green: Safety acknowledged.
+- Blue: Delivery or application receipt confirmed.
+- Orange: Pending or unconfirmed.
+- Red: Failed transmission.
+
+Include a configurable delivery performance target of 90 seconds.
+
+Display actual measured transmission times rather than fabricated countdown results.
+
+Do not guarantee that every alert will be delivered within 90 seconds under all network conditions.
+
+## 16. EMERGENCY RESOLUTION
+
+Allow authorized administrators to resolve an active emergency.
+
+Create a button:
+
+**DECLARE ALL CLEAR**
+
+Require confirmation.
+
+When confirmed:
+
+- Mark the emergency as resolved.
+- Send an all-clear push notification if internet is available.
+- Offer a confirmed SMS fallback transmission when internet is unavailable.
+- Save the resolution timestamp.
+- Update emergency history.
+- Synchronize local records when internet returns.
+
+An all-clear notification must be linked to the original emergency ID.
+
+## 17. LOCAL DATABASE STRUCTURE
+
+Use Room Database with appropriate entities and DAOs.
+
+Create the following tables:
+
+Users:
+
+- userId
+- name
+- role
+- phoneNumber
+- campusZone
+- fcmToken
+- authorizationStatus
+
+Recipients:
+
+- recipientId
+- name
+- phoneNumber
+- role
+- campusZone
+- smsConsent
+- activeStatus
+
+Emergencies:
+
+- emergencyId
+- emergencyType
+- severity
+- instructions
+- createdAt
+- createdBy
+- status
+- targetZones
+- deliveryMode
+
+DeliveryLogs:
+
+- logId
+- emergencyId
+- recipientId
+- channel
+- status
+- attemptedAt
+- sentAt
+- deliveredAt
+- failureReason
+
+Acknowledgements:
+
+- acknowledgementId
+- emergencyId
+- userId
+- status
+- acknowledgedAt
+- syncStatus
+
+PendingSync:
+
+- operationId
+- operationType
+- entityId
+- payload
+- retryCount
+- lastAttempt
+- syncStatus
+
+EmergencyTemplates:
+
+- templateId
+- emergencyType
+- language
+- instructions
+
+Use unique IDs and proper database relationships.
+
+Ensure that application data survives restarts and temporary connectivity failures.
+
+## 18. AWS API INTEGRATION
+
+Create a configurable REST API client with a placeholder AWS API Gateway base URL.
+
+Implement the following API contracts:
+
+- POST /devices/register
+- GET /recipients
+- POST /emergencies
+- GET /emergencies
+- GET /emergencies/{id}
+- POST /emergencies/{id}/receipts
+- POST /emergencies/{id}/acknowledge
+- POST /emergencies/{id}/resolve
+- GET /emergencies/{id}/delivery-status
+- POST /sync
+
+Use Cognito-issued authorization tokens for authenticated requests.
+
+The backend must verify roles and reject unauthorized emergency creation.
+
+Provide a separate backend integration directory containing:
+
+- AWS Lambda sample implementation.
+- API request and response schemas.
+- DynamoDB table definitions.
+- Required IAM permissions.
+- Amazon SNS and FCM integration instructions.
+- Amazon SQS queue configuration.
+- CloudWatch logging configuration.
+- AWS SAM deployment template, if feasible.
+
+Never hardcode AWS secret access keys or cloud service account credentials inside the Android application.
+
+Clearly identify all services requiring manual cloud configuration.
+
+If the AWS backend is not configured, the local demo mode and physical SIM-based SMS functionality must continue working.
+
+Show “Cloud Not Configured” rather than simulating a successful cloud connection.
+
+## 19. SECURITY AND RELIABILITY
+
+Implement:
+
+- Role-based access control.
+- Explicit administrator confirmation.
+- Secure credential storage.
+- HTTPS API communication.
+- Phone number validation.
+- Local audit logs.
+- Duplicate emergency prevention.
+- Error handling and retry policies.
+- Protection against accidental repeated SMS transmission.
+- Restricted production administrator access.
+- Clearly separated demo and production configurations.
+
+Avoid unnecessary permissions.
+
+Do not request SMS inbox, call log, contact list or precise location permissions unless explicitly required by an implemented feature.
+
+Do not expose private phone numbers in diagnostic logs.
+
+The prototype must be labelled as a test system and must not be represented as a certified replacement for institutional emergency procedures.
+
+## 20. HACKATHON DEMONSTRATION MODE
+
+Create a dedicated prototype setup and diagnostics page.
+
+Allow the administrator to:
+
+- Enable prototype test mode.
+- Register two to five test recipients.
+- Configure their campus locations.
+- Verify SMS permission.
+- Check network connectivity.
+- Check SIM availability.
+- Test actual SMS transmission.
+- Configure the AWS API endpoint.
+- Check cloud integration status.
+- View real transmission logs.
+- Reset local prototype data.
+
+Include a diagnostic dashboard showing:
+
+- Internet: Available / Unavailable.
+- Cloud API: Connected / Unreachable / Not Configured.
+- SMS permission: Granted / Denied.
+- Cellular service: Available / Unavailable / Unknown.
+- Local database: Ready / Error.
+- Pending synchronization operations.
+- Last SMS transmission result.
+
+Never use a simulated test result to replace an actual device operation.
+
+## 21. DEVELOPMENT PRIORITY
+
+Implement the application in the following order:
+
+PHASE 1 — Core foundation
+
+- Native Android project.
+- Login and role-based navigation.
+- Material Design theme.
+- Room Database.
+- Recipient management.
+
+PHASE 2 — Mandatory offline functionality
+
+- Emergency creation.
+- Campus location filtering.
+- Local emergency templates.
+- Connectivity detection.
+- Real SIM-based SMS transmission.
+- Actual transmission result logging.
+
+PHASE 3 — Student and faculty functionality
+
+- Emergency dashboard.
+- Safety instructions.
+- Offline safety acknowledgement queue.
+- Emergency history.
+- Offline campus map.
+
+PHASE 4 — Cloud integration
+
+- AWS REST API client.
+- Cognito authentication.
+- FCM notification receiver.
+- AWS synchronization.
+- Emergency monitoring.
+- All-clear functionality.
+
+PHASE 5 — Testing and APK generation
+
+- Permission testing.
+- Real-device SMS testing.
+- Navigation testing.
+- Offline database testing.
+- Error handling.
+- Gradle build verification.
+- APK generation.
+
+Prioritize a working real SMS emergency broadcast over advanced animations or decorative functionality.
+
+## 22. MANDATORY ACCEPTANCE TESTS
+
+Test Case 1: Offline SMS
+
+- Register two consenting test recipients in the same campus zone.
+- Disable Wi-Fi and mobile data on all phones.
+- Keep cellular service enabled.
+- Select the emergency type and target location.
+- Broadcast the test emergency.
+- Verify whether both recipients physically receive the SMS.
+
+Test Case 2: Zone filtering
+
+- Assign the third test recipient to a different campus zone.
+- Broadcast only to the original campus zone.
+- Verify that the third recipient does not receive the message.
+
+Test Case 3: Complete network failure
+
+- Disable Wi-Fi and cellular connectivity.
+- Attempt a test broadcast.
+- Verify that the application does not report false delivery.
+- Verify that the emergency remains stored locally.
+
+Test Case 4: Online notification
+
+- Configure AWS and Firebase.
+- Enable internet connectivity.
+- Broadcast an emergency.
+- Verify actual notification receipt on the student device.
+
+Test Case 5: Safety acknowledgement
+
+- Receive a valid emergency alert.
+- Press I AM SAFE.
+- Verify that the administrator receives the synchronized acknowledgement.
+
+Test Case 6: Local persistence
+
+- Create an emergency while offline.
+- Close and reopen the application.
+- Verify that the emergency and transmission logs remain stored.
+
+Test Case 7: Synchronization
+
+- Create a local emergency while offline.
+- Restore internet connectivity.
+- Verify that the records synchronize without duplicating the emergency or resending SMS.
+
+Test Case 8: Authorization
+
+- Log in as a student.
+- Attempt to access administrator functionality.
+- Verify that access is denied.
+
+Record actual pass, fail or not-tested results.
+
+## 23. FINAL DELIVERABLES
+
+Generate a complete Android Studio project containing:
+
+- Kotlin source code.
+- Jetpack Compose screens.
+- AndroidManifest.xml.
+- Gradle build configuration.
+- Local database implementation.
+- Repository classes.
+- ViewModels.
+- SmsManager implementation.
+- Network monitoring implementation.
+- Firebase messaging service.
+- AWS REST API integration.
+- Application icons and resources.
+- Offline safety assets.
+- Debug configuration.
+- Unit tests for message composition, targeting and duplicate prevention.
+- README documentation.
+- AWS backend integration documentation.
+- APK build instructions.
+
+Include the Gradle wrapper.
+
+Ensure that the local demo variant can compile even before Firebase or AWS configuration is supplied.
+
+Run Gradle compilation where the development environment permits it.
+
+Fix all compilation errors, unresolved references, incompatible dependencies, missing resources and manifest issues.
+
+Do not claim that a feature is tested on a physical device unless such testing has actually occurred.
+
+Provide instructions for building the APK using:
+
+`./gradlew assembleDebug`
+
+Expected APK location:
+
+`app/build/outputs/apk/debug/app-debug.apk`
+
+## FINAL INSTRUCTION
+
+Do not simply explain how to build the application.
+
+Generate the actual native Android project, create the required files, implement the functional application logic, verify the build and provide the available project export options.
+
+Do not create placeholder buttons that pretend to perform real actions.
+
+If any integration requires external credentials, clearly identify the missing configuration and keep the offline demo functionality operational.
+
+Start implementation immediately with the core application, local database, recipient management and real SIM-based SMS broadcast system.
+
+The final application must be named SENTRA and must be suitable for a real three-phone hackathon demonstration by Team Sentinel Squad.

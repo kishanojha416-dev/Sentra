@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">SENTRA</string>
+    <string name="app_tagline">Every Second Matters.</string>
+    <string name="app_team">Developed by Team Sentinel Squad</string>
+    <string name="notification_channel_name">SENTRA Emergency Alerts</string>
+    <string name="notification_channel_desc">Critical campus emergency notifications and all-clear alerts</string>
+</resources>

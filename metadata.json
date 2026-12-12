@@ -1,0 +1,6 @@
+{
+  "name": "SENTRA",
+  "description": "Connectivity-resilient campus emergency alert system by Team Sentinel Squad with online push, real SIM-based SMS fallback, offline safety guides, and live delivery monitoring.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

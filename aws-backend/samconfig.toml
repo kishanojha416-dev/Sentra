@@ -1,0 +1,10 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "sentra-backend-test"
+resolve_s3 = true
+s3_prefix = "sentra-backend-test"
+region = "ap-south-1"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "EnvironmentName=\"test\" FirebaseProjectId=\"sentra-e9135\" BackendTestMode=\"true\" MaxTestDevices=\"5\" DispatchKillSwitch=\"false\""
