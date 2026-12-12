@@ -22,6 +22,14 @@
 
 ---
 
+## Download Android APK
+
+A pre-built, installable debug APK (`22 MB`, signed with the project debug keystore) is included in this repository:
+
+- **APK File:** [`releases/sentra-debug.apk`](releases/sentra-debug.apk)
+
+---
+
 ## Building the Debug APK
 
 Run from the project root:
